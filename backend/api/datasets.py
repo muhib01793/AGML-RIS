@@ -5,8 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy.orm import Session
 
+from backend.api.auth import get_current_user
 from backend.core.config import Settings
 from backend.core.exceptions import PayloadTooLargeError
+from backend.database.models import User
 from backend.database.session import get_database_session
 from backend.engines.data_intelligence import profile_dataset
 from backend.schemas.datasets import DatasetIngestionResponse, DatasetProfile
@@ -56,6 +58,7 @@ async def ingest_uploaded_dataset(
     request: Request,
     file: Annotated[UploadFile, File(...)],
     session: Annotated[Session, Depends(get_database_session)],
+    user: Annotated[User, Depends(get_current_user)],
     dataset_name: Annotated[str | None, Form()] = None,
 ) -> DatasetIngestionResponse:
     """Persist the upload, its version metadata, and its data profile."""
@@ -73,6 +76,7 @@ async def ingest_uploaded_dataset(
             content=content,
             filename=file.filename or "",
             dataset_name=dataset_name,
+            owner_id=user.id,
         )
         return DatasetIngestionResponse(
             dataset_id=result.dataset_id,

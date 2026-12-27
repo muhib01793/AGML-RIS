@@ -170,6 +170,7 @@ def test_persistent_dataset_endpoint_stores_versions_and_profiles(
     app = create_app(
         Settings(
             database_url=database_url,
+            auth_secret_key="dataset-test-secret-with-at-least-32-bytes",
             dataset_storage_dir=tmp_path / "artifacts",
             max_upload_size_bytes=4096,
             cors_origins=[],
@@ -185,13 +186,30 @@ def test_persistent_dataset_endpoint_stores_versions_and_profiles(
     second_data = b"value,label\n3,c\n4,d\n"
     try:
         with TestClient(app) as persistent_client:
+            unauthenticated = persistent_client.post(
+                "/api/v1/datasets",
+                files={"file": ("sample.csv", b"value\n1\n", "text/csv")},
+            )
+            assert unauthenticated.status_code == 401
+            account = persistent_client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "dataset-owner@example.test",
+                    "password": "a sufficiently long password",
+                    "display_name": "Dataset owner",
+                },
+            )
+            assert account.status_code == 201
+            headers = {"Authorization": f"Bearer {account.json()['access_token']}"}
             first = persistent_client.post(
                 "/api/v1/datasets",
+                headers=headers,
                 data={"dataset_name": "customers"},
                 files={"file": ("customers.csv", first_data, "text/csv")},
             )
             second = persistent_client.post(
                 "/api/v1/datasets",
+                headers=headers,
                 data={"dataset_name": "customers"},
                 files={"file": ("customers-v2.csv", second_data, "text/csv")},
             )
@@ -213,6 +231,7 @@ def test_persistent_dataset_endpoint_stores_versions_and_profiles(
                 select(Dataset).where(Dataset.name == "customers")
             )
             assert saved_dataset is not None
+            assert str(saved_dataset.owner_id) == account.json()["user"]["id"]
             versions = list(
                 session.scalars(
                     select(DatasetVersion).where(

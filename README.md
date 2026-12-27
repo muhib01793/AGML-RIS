@@ -157,12 +157,13 @@ distinct counts, and summary statistics. Uploads larger than
 Set `DATABASE_URL` and apply the migrations first. Then upload a dataset:
 
 ```cmd
-curl.exe -X POST "http://127.0.0.1:8000/api/v1/datasets" -F "file=@D:\data\sample.csv"
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/datasets" -H "Authorization: Bearer YOUR_ACCESS_TOKEN" -F "file=@D:\data\sample.csv"
 ```
 
-The response includes the dataset ID, version ID, SHA-256 hash, and profile.
-Files are stored under `datasets/raw` by default. Uploading again with the same
-filename creates another version of that dataset.
+This route requires a bearer token and stores the dataset under the signed-in
+account. The response includes the dataset ID, version ID, SHA-256 hash, and
+profile. Files are stored under `datasets/raw` by default. Uploading again
+with the same dataset name creates another version for that account.
 
 ## Train a supervised model
 
