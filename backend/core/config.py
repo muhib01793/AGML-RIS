@@ -2,7 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project root: D:\AGML-RIS
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     # Optional PostgreSQL or SQLite connection URL
     database_url: str | None = None
+
+    # Authentication signing and session lifetime
+    auth_secret_key: SecretStr | None = None
+    access_token_ttl_seconds: int = Field(default=1800, gt=0, le=86_400)
 
     # Frontend access
     cors_origins: list[str] = Field(

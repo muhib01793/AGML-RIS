@@ -3,9 +3,9 @@
 **Autonomous General-Purpose Machine Learning Research & Intelligence System**
 
 AGML-RIS is an early-stage machine learning research platform. The current
-backend provides a FastAPI foundation and a real dataset profiling workflow.
-The broader training, experiment, model registry, and frontend capabilities are
-planned and are not presented as implemented features.
+backend provides dataset profiling and versioned storage, supervised training,
+feature selection, and account authentication. Experiment tracking, the model
+registry, and the frontend are still under development.
 
 ## Implemented
 
@@ -24,6 +24,8 @@ planned and are not presented as implemented features.
 - Normalized SQLAlchemy 2 models for users, datasets, experiments, model
   versions, predictions, jobs, permissions, and audit events.
 - PostgreSQL-capable SQLAlchemy sessions and an Alembic initial migration.
+- User registration and login with salted scrypt password hashes and signed,
+  expiring bearer tokens.
 - Persistent dataset uploads with SHA-256 hashes, version records, profiles,
   and generated artifact paths outside the database.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
@@ -31,8 +33,8 @@ planned and are not presented as implemented features.
 The `/api/v1/datasets/profile` endpoint is a transient profiling operation.
 `POST /api/v1/datasets` stores uploaded files outside the database and persists
 dataset versions and profiles. Training reports measured metrics, but fitted
-models are discarded after the request. Authentication, experiment tracking,
-model registration, and the frontend are future work.
+models are discarded after the request. Role-based authorization, experiment
+tracking, model registration, and the frontend are future work.
 
 ## Requirements
 
@@ -66,9 +68,32 @@ Apply the schema:
 alembic upgrade head
 ```
 
-Only persistent dataset ingestion currently requires a database connection;
-configure `DATABASE_URL` before calling `POST /api/v1/datasets`. The transient
-profile and training endpoints can run without one.
+Dataset ingestion and account authentication require a database connection;
+configure `DATABASE_URL` before using those routes. Transient profiling and
+training requests can run without one.
+
+## Authentication
+
+Set `AUTH_SECRET_KEY` in `.env` to a random secret of at least 32 bytes. Generate
+one from Windows CMD with:
+
+```cmd
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Create an account (passwords must contain at least 12 characters):
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/auth/register" -H "Content-Type: application/json" -d "{\"email\":\"researcher@example.test\",\"password\":\"choose a long password\",\"display_name\":\"Researcher\"}"
+```
+
+Login uses the same email and password at `POST /api/v1/auth/login`. Both
+routes return a bearer token and account profile. Use the token to get the
+current account:
+
+```cmd
+curl.exe "http://127.0.0.1:8000/api/v1/auth/me" -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
 
 ## Run the API
 
@@ -154,8 +179,9 @@ ruff check backend tests
 ## Development roadmap
 
 Next work includes connecting training to persistent experiment records,
-feature engineering, experiment tracking, AutoML, explainability, model
-artifact storage and monitoring, authentication, and the dashboard. Each
+further feature engineering, experiment tracking, AutoML, explainability,
+model artifact storage and monitoring, role-based authorization, and the
+dashboard. Each
 capability will be documented as it becomes functional.
 
 ## License
