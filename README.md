@@ -24,13 +24,15 @@ planned and are not presented as implemented features.
 - Normalized SQLAlchemy 2 models for users, datasets, experiments, model
   versions, predictions, jobs, permissions, and audit events.
 - PostgreSQL-capable SQLAlchemy sessions and an Alembic initial migration.
+- Persistent dataset uploads with SHA-256 hashes, version records, profiles,
+  and generated artifact paths outside the database.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
-The profiling endpoint does not persist uploaded files or dataset profiles.
-Training reports measured metrics, but fitted models are discarded after the
-request. The database schema is ready, but upload, profile, and training API
-requests are not yet connected to persistent records. Authentication,
-experiment tracking, model registration, and the frontend are future work.
+The `/api/v1/datasets/profile` endpoint is a transient profiling operation.
+`POST /api/v1/datasets` stores uploaded files outside the database and persists
+dataset versions and profiles. Training reports measured metrics, but fitted
+models are discarded after the request. Authentication, experiment tracking,
+model registration, and the frontend are future work.
 
 ## Requirements
 
@@ -64,8 +66,9 @@ Apply the schema:
 alembic upgrade head
 ```
 
-The current API does not require a database connection because its dataset and
-training operations are still in-memory.
+Only persistent dataset ingestion currently requires a database connection;
+configure `DATABASE_URL` before calling `POST /api/v1/datasets`. The transient
+profile and training endpoints can run without one.
 
 ## Run the API
 
@@ -95,6 +98,18 @@ contain an array of objects, for example:
 The endpoint returns the dataset shape, per-column data types, missing and
 distinct counts, and summary statistics. Uploads larger than
 `MAX_UPLOAD_SIZE_BYTES` are rejected. The default is 20,000,000 bytes.
+
+## Persist a dataset and create a version
+
+Set `DATABASE_URL` and apply the migrations first. Then upload a dataset:
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/datasets" -F "file=@D:\data\sample.csv"
+```
+
+The response includes the dataset ID, version ID, SHA-256 hash, and profile.
+Files are stored under `datasets/raw` by default. Uploading again with the same
+filename creates another version of that dataset.
 
 ## Train a supervised model
 
@@ -129,9 +144,9 @@ ruff check backend tests
 
 ## Development roadmap
 
-Next work includes connecting the API to persistent dataset and experiment
-records, feature engineering, experiment tracking, AutoML, explainability,
-model artifact storage and monitoring, authentication, and the dashboard. Each
+Next work includes connecting training to persistent experiment records,
+feature engineering, experiment tracking, AutoML, explainability, model
+artifact storage and monitoring, authentication, and the dashboard. Each
 capability will be documented as it becomes functional.
 
 ## License
