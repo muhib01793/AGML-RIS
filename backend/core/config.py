@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     # Dataset uploads
     max_upload_size_bytes: int = Field(default=20_000_000, gt=0)
+    dataset_storage_dir: Path = PROJECT_ROOT / "datasets" / "raw"
 
     # Optional PostgreSQL or SQLite connection URL
     database_url: str | None = None
