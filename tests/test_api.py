@@ -11,7 +11,13 @@ from backend.main import create_app
 
 @pytest.fixture
 def client() -> TestClient:
-    app: FastAPI = create_app(Settings(debug=True, cors_origins=[]))
+    app: FastAPI = create_app(
+        Settings(
+            debug=True,
+            cors_origins=[],
+            max_upload_size_bytes=64,
+        )
+    )
 
     @app.get("/probe/missing")
     def missing_resource() -> None:
@@ -75,3 +81,28 @@ def test_validation_errors_do_not_echo_submitted_values(
     assert response.status_code == 422
     assert "private-input" not in response.text
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_dataset_profile_endpoint_analyzes_uploaded_csv(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/v1/datasets/profile",
+        files={"file": ("sample.csv", b"value,label\n1,a\n2,b\n", "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["row_count"] == 2
+    assert response.json()["column_count"] == 2
+
+
+def test_dataset_profile_endpoint_rejects_oversized_upload(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/v1/datasets/profile",
+        files={"file": ("large.csv", b"x" * 65, "text/csv")},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "payload_too_large"
