@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Generator
 from functools import lru_cache
 
+from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.core.config import get_settings
 from backend.core.exceptions import ServiceUnavailableError
 
 
@@ -43,9 +43,9 @@ def get_session_factory(database_url: str) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
-def get_database_session() -> Generator[Session, None, None]:
+def get_database_session(request: Request) -> Generator[Session, None, None]:
     """FastAPI dependency yielding one session and always closing it."""
-    database_url = get_settings().database_url
+    database_url = request.app.state.settings.database_url
     if not database_url:
         raise ServiceUnavailableError("Database access is not configured.")
 
