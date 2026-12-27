@@ -16,7 +16,7 @@ router = APIRouter(prefix="/datasets", tags=["Datasets"])
     response_model=DatasetProfile,
     summary="Profile an uploaded dataset",
     description=(
-        "Analyze a CSV, JSON records, or Parquet file in memory. "
+        "Analyze a CSV, JSON records, Parquet, or Excel (.xlsx) file in memory. "
         "The uploaded dataset is not persisted."
     ),
 )
