@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # Dataset uploads
     max_upload_size_bytes: int = Field(default=20_000_000, gt=0)
 
+    # Optional PostgreSQL or SQLite connection URL
+    database_url: str | None = None
+
     # Frontend access
     cors_origins: list[str] = Field(
         default_factory=lambda: [
