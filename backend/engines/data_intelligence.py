@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import zipfile
 from io import BytesIO
 from numbers import Integral, Real
 from pathlib import Path
@@ -15,7 +16,7 @@ from pandas.api.types import is_bool_dtype, is_numeric_dtype
 from backend.core.exceptions import InvalidRequestError
 from backend.schemas.datasets import DatasetColumnProfile, DatasetProfile, Statistic
 
-SUPPORTED_DATASET_FORMATS = {".csv", ".json", ".parquet"}
+SUPPORTED_DATASET_FORMATS = {".csv", ".json", ".parquet", ".xlsx"}
 
 
 def load_dataset(content: bytes, filename: str) -> pd.DataFrame:
@@ -34,6 +35,8 @@ def load_dataset(content: bytes, filename: str) -> pd.DataFrame:
             frame = pd.read_csv(BytesIO(content))
         elif suffix == ".parquet":
             frame = pd.read_parquet(BytesIO(content))
+        elif suffix == ".xlsx":
+            frame = pd.read_excel(BytesIO(content), engine="openpyxl")
         else:
             records = json.loads(content.decode("utf-8-sig"))
             if not isinstance(records, list) or any(
@@ -47,11 +50,13 @@ def load_dataset(content: bytes, filename: str) -> pd.DataFrame:
         raise
     except (
         ImportError,
+        OSError,
         UnicodeDecodeError,
         json.JSONDecodeError,
         pd.errors.EmptyDataError,
         pd.errors.ParserError,
         ValueError,
+        zipfile.BadZipFile,
     ) as error:
         raise InvalidRequestError(
             "The uploaded file could not be parsed as the declared dataset format."
