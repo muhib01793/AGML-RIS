@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
 
+    # Dataset uploads
+    max_upload_size_bytes: int = Field(default=20_000_000, gt=0)
+
     # Frontend access
     cors_origins: list[str] = Field(
         default_factory=lambda: [
