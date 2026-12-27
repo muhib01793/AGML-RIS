@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.api.datasets import router as datasets_router
 from backend.api.health import router as health_router
 from backend.core.config import Settings, get_settings
 from backend.core.exceptions import ApplicationError
@@ -156,6 +157,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = app_settings
     application.include_router(
         health_router,
+        prefix=app_settings.api_v1_prefix,
+    )
+    application.include_router(
+        datasets_router,
         prefix=app_settings.api_v1_prefix,
     )
     _install_exception_handlers(application)
