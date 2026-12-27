@@ -63,3 +63,10 @@ class ServiceUnavailableError(ApplicationError):
 
     code = "service_unavailable"
     status_code = 503
+
+
+class PayloadTooLargeError(ApplicationError):
+    """Raised when an uploaded request body exceeds its configured limit."""
+
+    code = "payload_too_large"
+    status_code = 413
