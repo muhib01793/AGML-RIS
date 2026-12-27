@@ -46,12 +46,23 @@ def test_loads_parquet_without_persisting_the_upload() -> None:
     assert loaded.equals(source)
 
 
+def test_loads_excel_xlsx_workbooks() -> None:
+    source = pd.DataFrame({"value": [1, 2], "label": ["a", "b"]})
+    buffer = BytesIO()
+    source.to_excel(buffer, index=False, engine="openpyxl")
+
+    loaded = load_dataset(buffer.getvalue(), "sample.xlsx")
+
+    assert loaded.equals(source)
+
+
 @pytest.mark.parametrize(
     ("content", "filename"),
     [
         (b"not json", "sample.json"),
         (b"[]", "sample.json"),
         (b"not parquet", "sample.parquet"),
+        (b"not excel", "sample.xlsx"),
         (b"data", "sample.exe"),
         (b"", "sample.csv"),
     ],
