@@ -126,8 +126,17 @@ curl.exe -X POST "http://127.0.0.1:8000/api/v1/training/run" -F "file=@D:\data\s
 ```
 
 The response contains the actual held-out metrics, confusion matrix, and
-transformed feature names. The fitted estimator is kept only for the duration
-of the request; model persistence and prediction endpoints are planned.
+transformed feature names. You can optionally select the top transformed
+features by mutual information, computed on the training partition only:
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/training/run" -F "file=@D:\data\sample.csv" -F "task=classification" -F "algorithm=logistic_regression" -F "target_column=label" -F "top_k_features=5"
+```
+
+When `top_k_features` is provided, the response lists the selected names and
+their measured mutual-information scores. The fitted estimator is kept only
+for the duration of the request; model persistence and prediction endpoints
+are planned.
 
 ## Health checks
 

@@ -49,6 +49,7 @@ async def run_training(
     random_state: Annotated[int, Form()] = 42,
     scaling: Annotated[ScalingMethod, Form()] = "standard",
     stratify: Annotated[bool | None, Form()] = None,
+    top_k_features: Annotated[int | None, Form(gt=0)] = None,
 ) -> TrainingReport:
     """Train a requested estimator and return only measured test metrics."""
     max_upload_size = request.app.state.settings.max_upload_size_bytes
@@ -69,6 +70,7 @@ async def run_training(
             random_state=random_state,
             scaling=scaling,
             stratify=stratify,
+            top_k_features=top_k_features,
         )
         return TrainingReport(**result.report())
     finally:

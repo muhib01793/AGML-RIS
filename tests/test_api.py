@@ -135,6 +135,7 @@ def test_training_endpoints_list_algorithms_and_return_measured_metrics(
             "target_column": "target",
             "test_size": "0.25",
             "random_state": "2",
+            "top_k_features": "1",
         },
         files={"file": ("labels.csv", csv_data, "text/csv")},
     )
@@ -144,6 +145,7 @@ def test_training_endpoints_list_algorithms_and_return_measured_metrics(
     assert report["train_rows"] == 9
     assert report["test_rows"] == 3
     assert report["metrics"]["accuracy"] == 1.0
+    assert report["feature_selection"][0]["name"] == "numeric__value"
 
 
 def test_persistent_dataset_endpoint_requires_database_configuration(

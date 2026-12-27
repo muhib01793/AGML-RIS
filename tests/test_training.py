@@ -62,6 +62,34 @@ def test_trains_and_evaluates_a_classification_pipeline() -> None:
     assert result.report()["algorithm"] == "logistic_regression"
 
 
+def test_mutual_information_selection_is_applied_inside_training_pipeline() -> None:
+    random = np.random.default_rng(32)
+    signal = np.linspace(-5, 5, 100)
+    frame = pd.DataFrame(
+        {
+            "signal": signal,
+            "noise": random.normal(size=100),
+            "target": 2 * signal + 1,
+        }
+    )
+
+    result = train_supervised(
+        frame,
+        "target",
+        task="regression",
+        algorithm="ridge",
+        random_state=6,
+        top_k_features=1,
+    )
+
+    assert len(result.feature_names) == 1
+    assert result.feature_names[0] == "numeric__signal"
+    assert result.feature_selection is not None
+    assert result.feature_selection[0][0] == "numeric__signal"
+    assert result.feature_selection[0][1] >= 0
+    assert len(result.pipeline.predict(frame.drop(columns=["target"]))) == len(frame)
+
+
 @pytest.mark.parametrize(
     ("task", "algorithm"),
     [

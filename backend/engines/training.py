@@ -24,6 +24,10 @@ from sklearn.pipeline import Pipeline
 
 from backend.algorithms.supervised import SupervisedTask, create_estimator
 from backend.core.exceptions import InvalidRequestError
+from backend.engines.feature_selection import (
+    FeatureColumnSelector,
+    rank_features_by_mutual_information,
+)
 from backend.engines.preprocessing import (
     ScalingMethod,
     build_preprocessing_pipeline,
@@ -41,6 +45,7 @@ class TrainingResult:
     train_rows: int
     test_rows: int
     feature_names: tuple[str, ...]
+    feature_selection: tuple[tuple[str, float], ...] | None
     metrics: dict[str, float | None]
     confusion: list[list[int]] | None
     class_labels: list[str] | None
@@ -55,6 +60,14 @@ class TrainingResult:
             "train_rows": self.train_rows,
             "test_rows": self.test_rows,
             "feature_names": list(self.feature_names),
+            "feature_selection": (
+                [
+                    {"name": name, "mutual_information": score}
+                    for name, score in self.feature_selection
+                ]
+                if self.feature_selection is not None
+                else None
+            ),
             "metrics": self.metrics,
             "confusion_matrix": self.confusion,
             "class_labels": self.class_labels,
@@ -141,6 +154,7 @@ def train_supervised(
     random_state: int = 42,
     scaling: ScalingMethod = "standard",
     stratify: bool | None = None,
+    top_k_features: int | None = None,
 ) -> TrainingResult:
     """Train a real estimator and evaluate it on held-out rows.
 
@@ -158,9 +172,52 @@ def train_supervised(
     )
     estimator = create_estimator(task, algorithm, random_state=random_state)
     preprocessing = build_preprocessing_pipeline(split.x_train, scaling=scaling)
-    pipeline = Pipeline(
-        steps=[("preprocessor", preprocessing), ("estimator", estimator)]
-    )
+    steps: list[tuple[str, Any]] = [("preprocessor", preprocessing)]
+    selected_features: tuple[tuple[str, float], ...] | None = None
+    selected_names: tuple[str, ...] | None = None
+    if top_k_features is not None:
+        if top_k_features < 1:
+            raise InvalidRequestError("top_k_features must be greater than zero.")
+        transformer = preprocessing.named_steps["preprocessor"]
+        try:
+            training_values = transformer.fit_transform(split.x_train)
+            transformed_names = tuple(transformer.get_feature_names_out().tolist())
+            if top_k_features > len(transformed_names):
+                raise InvalidRequestError(
+                    "top_k_features cannot exceed the transformed feature count.",
+                    details={
+                        "top_k_features": top_k_features,
+                        "transformed_feature_count": len(transformed_names),
+                    },
+                )
+            scores = rank_features_by_mutual_information(
+                training_values,
+                split.y_train,
+                transformed_names,
+                task=task,
+                random_state=random_state,
+            )
+        except InvalidRequestError:
+            raise
+        except (TypeError, ValueError) as error:
+            raise InvalidRequestError(
+                "The feature selector could not process the training data."
+            ) from error
+
+        ranked_indices = tuple(
+            sorted(
+                range(len(scores)),
+                key=lambda index: (-scores[index], transformed_names[index]),
+            )[:top_k_features]
+        )
+        selector = FeatureColumnSelector(ranked_indices)
+        steps.append(("feature_selector", selector))
+        selected_names = tuple(transformed_names[index] for index in ranked_indices)
+        selected_features = tuple(
+            (transformed_names[index], scores[index]) for index in ranked_indices
+        )
+    steps.append(("estimator", estimator))
+    pipeline = Pipeline(steps=steps)
 
     try:
         pipeline.fit(split.x_train, split.y_train)
@@ -188,7 +245,7 @@ def train_supervised(
             probabilities,
         )
 
-    feature_names = tuple(
+    feature_names = selected_names or tuple(
         pipeline.named_steps["preprocessor"].get_feature_names_out().tolist()
     )
     return TrainingResult(
@@ -198,6 +255,7 @@ def train_supervised(
         train_rows=len(split.x_train),
         test_rows=len(split.x_test),
         feature_names=feature_names,
+        feature_selection=selected_features,
         metrics=metrics,
         confusion=confusion,
         class_labels=class_labels,

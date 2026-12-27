@@ -6,11 +6,51 @@ from typing import Literal
 
 import numpy as np
 from scipy import sparse
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_selection import mutual_info_classif, mutual_info_regression
 
 from backend.core.exceptions import InvalidRequestError
 
 FeatureTask = Literal["classification", "regression"]
+
+
+class FeatureColumnSelector(BaseEstimator, TransformerMixin):
+    """Select a stable set of transformed columns inside an sklearn pipeline."""
+
+    def __init__(self, indices: tuple[int, ...]) -> None:
+        self.indices = indices
+
+    def fit(self, values: object, target: object = None) -> FeatureColumnSelector:
+        """Validate the selected indices against the training matrix width."""
+        del target
+        shape = getattr(values, "shape", None)
+        if shape is None or len(shape) != 2:
+            raise ValueError("Feature values must be a two-dimensional matrix.")
+        if not self.indices or min(self.indices) < 0 or max(self.indices) >= shape[1]:
+            raise ValueError("Selected feature indices are outside the matrix.")
+        self.n_features_in_ = shape[1]
+        return self
+
+    def transform(self, values: object) -> object:
+        """Return the selected columns while preserving sparse matrices."""
+        if not hasattr(self, "n_features_in_"):
+            raise ValueError("FeatureColumnSelector must be fitted before transform.")
+        if values.shape[1] != self.n_features_in_:
+            raise ValueError("Feature values have a different column count than fit data.")
+        return values[:, np.asarray(self.indices, dtype=np.intp)]
+
+    def get_feature_names_out(
+        self,
+        input_features: object = None,
+    ) -> np.ndarray:
+        """Return the names corresponding to selected input columns."""
+        if input_features is None:
+            input_names = np.asarray(
+                [f"x{index}" for index in range(self.n_features_in_)], dtype=object
+            )
+        else:
+            input_names = np.asarray(input_features, dtype=object)
+        return input_names[np.asarray(self.indices, dtype=np.intp)]
 
 
 def rank_features_by_mutual_information(

@@ -12,6 +12,13 @@ class AlgorithmCatalog(BaseModel):
     regression: list[str]
 
 
+class FeatureSelectionScore(BaseModel):
+    """Mutual-information score reported for a selected transformed feature."""
+
+    name: str
+    mutual_information: float = Field(ge=0)
+
+
 class TrainingReport(BaseModel):
     """Held-out evaluation report returned after a training run."""
 
@@ -21,6 +28,7 @@ class TrainingReport(BaseModel):
     train_rows: int = Field(ge=1)
     test_rows: int = Field(ge=1)
     feature_names: list[str]
+    feature_selection: list[FeatureSelectionScore] | None = None
     metrics: dict[str, float | None]
     confusion_matrix: list[list[int]] | None = None
     class_labels: list[str] | None = None
