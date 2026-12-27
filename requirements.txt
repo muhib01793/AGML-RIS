@@ -1,0 +1,41 @@
+
+# API and Backend
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+
+# Scientific Computing
+numpy
+pandas
+scipy
+sympy
+
+# Machine Learning
+scikit-learn
+xgboost
+lightgbm
+imbalanced-learn
+
+# Data Visualization
+matplotlib
+seaborn
+plotly
+
+# Model Optimization
+optuna
+
+# Model Persistence
+joblib
+
+# Experiment Tracking
+mlflow
+
+# Testing
+pytest
+pytest-cov
+httpx
+
+# Code Quality
+ruff
