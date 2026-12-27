@@ -21,12 +21,16 @@ planned and are not presented as implemented features.
   and categorical encoding.
 - Supervised classification and regression through real scikit-learn models,
   with held-out metrics and an API algorithm catalog.
+- Normalized SQLAlchemy 2 models for users, datasets, experiments, model
+  versions, predictions, jobs, permissions, and audit events.
+- PostgreSQL-capable SQLAlchemy sessions and an Alembic initial migration.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
 The profiling endpoint does not persist uploaded files or dataset profiles.
 Training reports measured metrics, but fitted models are discarded after the
-request. PostgreSQL storage, authentication, experiment tracking, model
-registration, and the frontend are future work.
+request. The database schema is ready, but upload, profile, and training API
+requests are not yet connected to persistent records. Authentication,
+experiment tracking, model registration, and the frontend are future work.
 
 ## Requirements
 
@@ -46,6 +50,22 @@ copy .env.example .env
 
 If the existing `.venv` is already active, install only dependencies that are
 missing with `python -m pip install -r requirements.txt`.
+
+## Database migrations
+
+Set `DATABASE_URL` in `.env` to your PostgreSQL connection URL before running
+migrations. The URL format is
+`postgresql+psycopg://USERNAME:PASSWORD@HOST:5432/DATABASE_NAME`; replace each
+placeholder with values for your own PostgreSQL instance.
+
+Apply the schema:
+
+```cmd
+alembic upgrade head
+```
+
+The current API does not require a database connection because its dataset and
+training operations are still in-memory.
 
 ## Run the API
 
@@ -109,10 +129,10 @@ ruff check backend tests
 
 ## Development roadmap
 
-Next work includes persistent dataset versions and profiles, feature
-engineering, experiment tracking, AutoML, explainability, model persistence and
-monitoring, authentication, and the dashboard. Each capability will be
-documented as it becomes functional.
+Next work includes connecting the API to persistent dataset and experiment
+records, feature engineering, experiment tracking, AutoML, explainability,
+model artifact storage and monitoring, authentication, and the dashboard. Each
+capability will be documented as it becomes functional.
 
 ## License
 
