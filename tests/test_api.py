@@ -1,11 +1,18 @@
 """Integration tests for the API application foundation."""
 
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.core.config import Settings
 from backend.core.exceptions import ApplicationError, ResourceNotFoundError
+from backend.database.base import Base
+from backend.database.models import Dataset, DatasetVersion
+from backend.database.session import create_database_engine, get_database_session
 from backend.main import create_app
 
 
@@ -137,3 +144,83 @@ def test_training_endpoints_list_algorithms_and_return_measured_metrics(
     assert report["train_rows"] == 9
     assert report["test_rows"] == 3
     assert report["metrics"]["accuracy"] == 1.0
+
+
+def test_persistent_dataset_endpoint_requires_database_configuration(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/v1/datasets",
+        files={"file": ("sample.csv", b"value\n1\n", "text/csv")},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "service_unavailable"
+
+
+def test_persistent_dataset_endpoint_stores_versions_and_profiles(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "datasets.sqlite"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    engine = create_database_engine(database_url)
+    Base.metadata.create_all(engine)
+    app = create_app(
+        Settings(
+            database_url=database_url,
+            dataset_storage_dir=tmp_path / "artifacts",
+            max_upload_size_bytes=4096,
+            cors_origins=[],
+        )
+    )
+
+    def override_database_session():
+        with Session(engine, expire_on_commit=False) as session:
+            yield session
+
+    app.dependency_overrides[get_database_session] = override_database_session
+    first_data = b"value,label\n1,a\n2,b\n"
+    second_data = b"value,label\n3,c\n4,d\n"
+    try:
+        with TestClient(app) as persistent_client:
+            first = persistent_client.post(
+                "/api/v1/datasets",
+                data={"dataset_name": "customers"},
+                files={"file": ("customers.csv", first_data, "text/csv")},
+            )
+            second = persistent_client.post(
+                "/api/v1/datasets",
+                data={"dataset_name": "customers"},
+                files={"file": ("customers-v2.csv", second_data, "text/csv")},
+            )
+
+        assert first.status_code == 201
+        assert first.json()["version_number"] == 1
+        assert first.json()["profile"]["row_count"] == 2
+        assert second.status_code == 201
+        assert second.json()["version_number"] == 2
+        assert first.json()["dataset_id"] == second.json()["dataset_id"]
+        stored_files = sorted((tmp_path / "artifacts").rglob("*.csv"))
+        assert len(stored_files) == 2
+        assert {path.read_bytes() for path in stored_files} == {
+            first_data,
+            second_data,
+        }
+        with Session(engine) as session:
+            saved_dataset = session.scalar(
+                select(Dataset).where(Dataset.name == "customers")
+            )
+            assert saved_dataset is not None
+            versions = list(
+                session.scalars(
+                    select(DatasetVersion).where(
+                        DatasetVersion.dataset_id == saved_dataset.id
+                    )
+                )
+            )
+            assert len(versions) == 2
+            assert all(version.profile is not None for version in versions)
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
