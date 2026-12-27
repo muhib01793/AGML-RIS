@@ -3,10 +3,14 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from fastapi import FastAPI
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
+from backend.core.config import Settings
+from backend.core.exceptions import ServiceUnavailableError
 from backend.database.base import Base
 from backend.database.models import (
     AuditLog,
@@ -25,7 +29,7 @@ from backend.database.models import (
     TrainingJob,
     User,
 )
-from backend.database.session import create_database_engine
+from backend.database.session import create_database_engine, get_database_session
 
 
 @pytest.fixture
@@ -47,6 +51,52 @@ def test_sqlite_engine_enables_foreign_key_checks() -> None:
         assert enabled == 1
     finally:
         test_engine.dispose()
+
+
+def test_request_dependency_uses_application_database_settings() -> None:
+    app = FastAPI()
+    app.state.settings = Settings(database_url="sqlite+pysqlite:///:memory:")
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [],
+            "query_string": b"",
+            "server": ("testserver", 80),
+            "client": ("testclient", 123),
+            "scheme": "http",
+            "app": app,
+        }
+    )
+
+    dependency = get_database_session(request)
+    session = next(dependency)
+    try:
+        assert session.execute(text("SELECT 1")).scalar_one() == 1
+    finally:
+        dependency.close()
+
+
+def test_request_dependency_reports_an_unconfigured_database() -> None:
+    app = FastAPI()
+    app.state.settings = Settings(database_url=None)
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [],
+            "query_string": b"",
+            "server": ("testserver", 80),
+            "client": ("testclient", 123),
+            "scheme": "http",
+            "app": app,
+        }
+    )
+
+    with pytest.raises(ServiceUnavailableError):
+        next(get_database_session(request))
 
 
 def test_normalized_models_persist_relationships_and_json(engine) -> None:
