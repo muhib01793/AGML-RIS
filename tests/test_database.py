@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,16 +25,27 @@ from backend.database.models import (
     TrainingJob,
     User,
 )
+from backend.database.session import create_database_engine
 
 
 @pytest.fixture
 def engine():
-    test_engine = create_engine("sqlite+pysqlite:///:memory:")
+    test_engine = create_database_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(test_engine)
     try:
         yield test_engine
     finally:
         Base.metadata.drop_all(test_engine)
+        test_engine.dispose()
+
+
+def test_sqlite_engine_enables_foreign_key_checks() -> None:
+    test_engine = create_database_engine("sqlite+pysqlite:///:memory:")
+    try:
+        with test_engine.connect() as connection:
+            enabled = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
+        assert enabled == 1
+    finally:
         test_engine.dispose()
 
 
