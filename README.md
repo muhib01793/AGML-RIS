@@ -32,6 +32,8 @@ development.
 - Authenticated model registration with owned versions, stored preprocessing
   pipelines, measured metrics, and batch prediction.
 - Persisted experiment runs with training parameters and measured metrics.
+- Docker Compose configuration for the API and PostgreSQL, plus GitHub Actions
+  test and lint checks.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
 The `/api/v1/datasets/profile` endpoint is a transient profiling operation.
@@ -60,6 +62,26 @@ copy .env.example .env
 
 If the existing `.venv` is already active, install only dependencies that are
 missing with `python -m pip install -r requirements.txt`.
+
+## Run with Docker Compose
+
+Copy `.env.example` to `.env`, then set `AUTH_SECRET_KEY` and
+`POSTGRES_PASSWORD` to different URL-safe random values. Generate a value from
+Windows CMD with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+The Compose file keeps PostgreSQL data, uploaded datasets, and model artifacts
+in separate named volumes.
+
+Build the API image, start PostgreSQL, and apply the database migration:
+
+```cmd
+docker compose build api
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose up -d api
+```
+
+The API is available at `http://127.0.0.1:8000`. Check service health with
+`docker compose ps` and view API logs with `docker compose logs -f api`.
 
 ## Database migrations
 
@@ -205,6 +227,9 @@ table.
 python -m pytest -q
 ruff check backend tests
 ```
+
+GitHub Actions runs the same test and lint commands on pushes and pull
+requests.
 
 ## Development roadmap
 
