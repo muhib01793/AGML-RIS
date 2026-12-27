@@ -1,84 +1,96 @@
+# AGML-RIS
 
+**Autonomous General-Purpose Machine Learning Research & Intelligence System**
 
-\# AGML-RIS
+AGML-RIS is an early-stage machine learning research platform. The current
+backend provides a FastAPI foundation and a real dataset profiling workflow.
+The broader training, experiment, model registry, and frontend capabilities are
+planned and are not presented as implemented features.
 
+## Implemented
 
+- FastAPI application factory with configurable settings and CORS.
+- Structured JSON application logs and consistent API error responses.
+- Liveness and readiness endpoints at `/api/v1/health/live` and
+  `/api/v1/health/ready`.
+- In-memory profiling for CSV, JSON arrays of records, Parquet, and Excel `.xlsx`
+  files.
+- Dataset row and column counts, missing values, duplicate rows, distinct
+  values, numeric summaries, and categorical modes.
+- Configurable upload size limit, defaulting to 20,000,000 bytes.
 
-\*\*Autonomous General-Purpose Machine Learning Research \& Intelligence System\*\*
+The profiling endpoint does not persist uploaded files or dataset profiles.
+PostgreSQL storage, authentication, model training, and the frontend are future
+work.
 
+## Requirements
 
+- Windows or another Python 3.11 environment
+- The packages listed in `requirements.txt`
 
-An advanced autonomous machine learning research platform integrating ML, Deep Learning, AutoML, Reinforcement Learning, and MLOps.
+## Windows setup
 
+Run these commands from the repository root in Windows CMD:
 
+```cmd
+py -3.11 -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+copy .env.example .env
+```
 
-\## Project Vision
+If the existing `.venv` is already active, install only dependencies that are
+missing with `python -m pip install -r requirements.txt`.
 
+## Run the API
 
+```cmd
+python -m uvicorn backend.main:app --reload
+```
 
-To build an extensible machine learning research ecosystem from the ground up, supporting intelligent data analysis, model development, optimization, experimentation, and deployment.
+The interactive API documentation is available at `http://127.0.0.1:8000/docs`
+when `DEBUG=true`.
 
+## Profile a dataset
 
+Send a multipart upload to the profile endpoint. Replace the example path with
+the path to a local file:
 
-\## Core Modules
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/datasets/profile" -F "file=@D:\data\sample.csv"
+```
 
+Accepted formats are `.csv`, `.json`, `.parquet`, and `.xlsx`. JSON files must
+contain an array of objects, for example:
 
+```json
+[{"age": 31, "group": "A"}, {"age": 27, "group": "B"}]
+```
 
-\- Data Intelligence Engine
+The endpoint returns the dataset shape, per-column data types, missing and
+distinct counts, and summary statistics. Uploads larger than
+`MAX_UPLOAD_SIZE_BYTES` are rejected. The default is 20,000,000 bytes.
 
-\- Machine Learning Engine
+## Health checks
 
-\- Feature Engineering Engine
+- `GET /api/v1/health/live` confirms that the API process is running.
+- `GET /api/v1/health/ready` currently confirms that the API can accept
+  requests. Database and worker checks will be added with those integrations.
 
-\- Model Optimization Engine
+## Tests and lint
 
-\- Model Evaluation Engine
+```cmd
+python -m pytest -q
+ruff check backend tests
+```
 
-\- AutoML Engine
+## Development roadmap
 
-\- Research Engine
+Next work includes persistent dataset versions and profiles, preprocessing,
+feature engineering, classical model training and evaluation, experiment
+tracking, AutoML, explainability, model registry and monitoring, authentication,
+and the dashboard. Each capability will be documented as it becomes functional.
 
-\- Model Monitoring Engine
-
-
-
-\## Technology Stack
-
-
-
-\- Python 3.11
-
-\- FastAPI
-
-\- NumPy and Pandas
-
-\- Scikit-learn
-
-\- XGBoost and LightGBM
-
-\- SciPy
-
-\- Optuna
-
-\- MLflow
-
-\- Pytest
-
-
-
-\## Development Status
-
-
-
-Early Development — Project Foundation.
-
-
-
-\## License
-
-
+## License
 
 To be determined.
-
-
-
