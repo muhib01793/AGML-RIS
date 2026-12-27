@@ -1,6 +1,7 @@
 """Pydantic response models for dataset intelligence endpoints."""
 
 from typing import TypeAlias
+from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -39,3 +40,14 @@ class DatasetProfile(BaseModel):
         ):
             raise ValueError("total_missing_cells must match the column totals")
         return self
+
+
+class DatasetIngestionResponse(BaseModel):
+    """Identifier and profile returned after a dataset version is stored."""
+
+    dataset_id: UUID
+    dataset_name: str
+    version_id: UUID
+    version_number: int = Field(ge=1)
+    sha256: str
+    profile: DatasetProfile
