@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api.auth import router as auth_router
 from backend.api.datasets import router as datasets_router
+from backend.api.experiments import router as experiments_router
 from backend.api.health import router as health_router
 from backend.api.models import router as models_router
 from backend.api.training import router as training_router
@@ -176,6 +177,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.include_router(
         models_router,
+        prefix=app_settings.api_v1_prefix,
+    )
+    application.include_router(
+        experiments_router,
         prefix=app_settings.api_v1_prefix,
     )
     _install_exception_handlers(application)

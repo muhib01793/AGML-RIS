@@ -7,6 +7,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -25,8 +26,17 @@ from backend.core.exceptions import (
     ResourceNotFoundError,
     ServiceUnavailableError,
 )
-from backend.database.models import Model, ModelMetric, ModelVersion, Prediction, User
+from backend.database.models import (
+    Experiment,
+    ExperimentRun,
+    Model,
+    ModelMetric,
+    ModelVersion,
+    Prediction,
+    User,
+)
 from backend.engines.training import TrainingResult
+from backend.repositories.experiments import ExperimentRepository
 from backend.repositories.models import ModelRepository
 
 
@@ -35,6 +45,8 @@ class ModelRegistrationResult:
     """Persistent model version metadata and its artifact hash."""
 
     model: Model
+    experiment: Experiment
+    run: ExperimentRun
     version: ModelVersion
     artifact_sha256: str
 
@@ -72,10 +84,13 @@ def register_trained_model(
     *,
     model_name: str,
     training: TrainingResult,
+    run_parameters: dict[str, Any],
+    started_at: datetime,
 ) -> ModelRegistrationResult:
     """Atomically save a fitted pipeline and its registry metadata."""
     name = _normalized_model_name(model_name)
     repository = ModelRepository(session)
+    experiment_repository = ExperimentRepository(session)
     model = repository.find_by_name(name)
     if model is not None:
         if model.owner_id != owner.id:
@@ -88,6 +103,22 @@ def register_trained_model(
         model = Model(name=name, task=training.task, owner=owner)
         session.add(model)
         session.flush()
+
+    experiment = experiment_repository.find_by_name(name, owner.id)
+    if experiment is None:
+        experiment = experiment_repository.create(name, owner.id)
+    run = experiment_repository.add_run(
+        ExperimentRun(
+            experiment=experiment,
+            task=training.task,
+            algorithm=training.algorithm,
+            status="succeeded",
+            parameters=run_parameters,
+            metrics=training.metrics,
+            started_at=started_at,
+            finished_at=datetime.now(UTC),
+        )
+    )
 
     version_number = repository.next_version_number(model.id)
     storage_root = Path(settings.model_storage_dir).expanduser().resolve()
@@ -118,6 +149,7 @@ def register_trained_model(
             artifact_uri=artifact_path.as_uri(),
             artifact_sha256=artifact_sha256,
             registered_by=owner,
+            run=run,
         )
         version.metrics.extend(
             ModelMetric(metric_name=metric_name, value=float(value))
@@ -151,6 +183,8 @@ def register_trained_model(
 
     return ModelRegistrationResult(
         model=model,
+        experiment=experiment,
+        run=run,
         version=version,
         artifact_sha256=artifact_sha256,
     )

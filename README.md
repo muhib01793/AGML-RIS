@@ -4,8 +4,9 @@
 
 AGML-RIS is an early-stage machine learning research platform. The current
 backend provides dataset profiling and versioned storage, supervised training,
-feature selection, and account authentication. Experiment tracking, the model
-registry, and the frontend are still under development.
+feature selection, account authentication, a model registry, and basic
+experiment tracking. MLflow integration and the frontend are still under
+development.
 
 ## Implemented
 
@@ -30,6 +31,7 @@ registry, and the frontend are still under development.
   and generated artifact paths outside the database.
 - Authenticated model registration with owned versions, stored preprocessing
   pipelines, measured metrics, and batch prediction.
+- Persisted experiment runs with training parameters and measured metrics.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
 The `/api/v1/datasets/profile` endpoint is a transient profiling operation.
@@ -177,6 +179,9 @@ curl.exe -X POST "http://127.0.0.1:8000/api/v1/models/train" -H "Authorization: 
 
 Registered artifacts are stored under `MODEL_STORAGE_DIR`, which defaults to
 `artifacts/models`. `GET /api/v1/models` lists models owned by the account.
+Each successful registration also records an experiment run under that model
+name. `GET /api/v1/experiments` lists the account's runs, parameters, and
+metrics.
 Predict with a registered version by sending every training feature and no
 target column:
 
@@ -203,9 +208,8 @@ ruff check backend tests
 
 ## Development roadmap
 
-Next work includes connecting training to persistent experiment records,
-further feature engineering, experiment tracking, AutoML, explainability,
-model monitoring, role-based authorization, and the dashboard. Each
+Next work includes further feature engineering, MLflow integration, AutoML,
+explainability, model monitoring, role-based authorization, and the dashboard. Each
 capability will be documented as it becomes functional.
 
 ## License

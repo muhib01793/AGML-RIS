@@ -74,15 +74,42 @@ def test_authenticated_model_registration_and_prediction(tmp_path: Path) -> None
             assert trained.status_code == 201, trained.text
             registered = trained.json()
             assert registered["version_number"] == 1
+            assert registered["run_id"]
+            assert registered["experiment_id"]
             assert registered["training"]["metrics"]["accuracy"] == 1.0
             assert len(registered["artifact_sha256"]) == 64
             model_id = registered["model"]["id"]
+
+            retrained = client.post(
+                "/api/v1/models/train",
+                headers=headers,
+                data={
+                    "model_name": "sentiment-baseline",
+                    "task": "classification",
+                    "algorithm": "logistic_regression",
+                    "target_column": "target",
+                    "top_k_features": "1",
+                },
+                files={"file": ("labels.csv", _CSV, "text/csv")},
+            )
+            assert retrained.status_code == 201, retrained.text
+            assert retrained.json()["version_number"] == 2
 
             listed = client.get("/api/v1/models", headers=headers)
             assert listed.status_code == 200
             assert listed.json()[0]["name"] == "sentiment-baseline"
             assert listed.json()[0]["versions"][0]["metrics"]["accuracy"] == 1.0
             assert len(listed.json()[0]["versions"][0]["artifact_sha256"]) == 64
+            assert len(listed.json()[0]["versions"]) == 2
+
+            experiments = client.get("/api/v1/experiments", headers=headers)
+            assert experiments.status_code == 200
+            assert len(experiments.json()) == 1
+            runs = experiments.json()[0]["runs"]
+            assert len(runs) == 2
+            assert runs[0]["status"] == "succeeded"
+            assert runs[0]["metrics"]["accuracy"] == 1.0
+            assert runs[0]["parameters"]["top_k_features"] == 1
 
             predicted = client.post(
                 f"/api/v1/models/{model_id}/versions/1/predict",
@@ -122,7 +149,7 @@ def test_authenticated_model_registration_and_prediction(tmp_path: Path) -> None
             assert forbidden_model.status_code == 404
 
         stored_artifacts = list(storage_root.rglob("*.joblib"))
-        assert len(stored_artifacts) == 1
+        assert len(stored_artifacts) == 2
         with Session(engine) as session:
             model = session.scalar(select(Model).where(Model.name == "sentiment-baseline"))
             assert model is not None

@@ -1,5 +1,7 @@
 """Authenticated model training, registry, and prediction routes."""
 
+import hashlib
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -89,6 +91,7 @@ async def train_and_register_model(
                 "The uploaded dataset exceeds the configured size limit.",
                 details={"max_upload_size_bytes": settings.max_upload_size_bytes},
             )
+        started_at = datetime.now(UTC)
         frame = load_dataset(content, file.filename or "")
         training = train_supervised(
             frame,
@@ -107,9 +110,23 @@ async def train_and_register_model(
             user,
             model_name=model_name,
             training=training,
+            started_at=started_at,
+            run_parameters={
+                "dataset_sha256": hashlib.sha256(content).hexdigest(),
+                "target_column": target_column,
+                "test_size": test_size,
+                "random_state": random_state,
+                "scaling": scaling,
+                "stratify": (
+                    task == "classification" if stratify is None else stratify
+                ),
+                "top_k_features": top_k_features,
+            },
         )
         return ModelRegistrationResponse(
             model=_model_summary(registered.model),
+            experiment_id=registered.experiment.id,
+            run_id=registered.run.id,
             version_id=registered.version.id,
             version_number=registered.version.version_number,
             artifact_sha256=registered.artifact_sha256,

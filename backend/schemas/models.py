@@ -33,6 +33,8 @@ class ModelRegistrationResponse(BaseModel):
     """New registry version and the training report that produced it."""
 
     model: ModelSummary
+    experiment_id: UUID
+    run_id: UUID
     version_id: UUID
     version_number: int
     artifact_sha256: str
