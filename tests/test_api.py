@@ -15,7 +15,7 @@ def client() -> TestClient:
         Settings(
             debug=True,
             cors_origins=[],
-            max_upload_size_bytes=64,
+            max_upload_size_bytes=4096,
         )
     )
 
@@ -101,8 +101,39 @@ def test_dataset_profile_endpoint_rejects_oversized_upload(
 ) -> None:
     response = client.post(
         "/api/v1/datasets/profile",
-        files={"file": ("large.csv", b"x" * 65, "text/csv")},
+        files={"file": ("large.csv", b"x" * 4097, "text/csv")},
     )
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "payload_too_large"
+
+
+def test_training_endpoints_list_algorithms_and_return_measured_metrics(
+    client: TestClient,
+) -> None:
+    catalog = client.get("/api/v1/training/algorithms")
+    assert catalog.status_code == 200
+    assert "logistic_regression" in catalog.json()["classification"]
+
+    csv_data = (
+        b"value,target\n"
+        b"-6,negative\n-5,negative\n-4,negative\n-3,negative\n-2,negative\n-1,negative\n"
+        b"1,positive\n2,positive\n3,positive\n4,positive\n5,positive\n6,positive\n"
+    )
+    response = client.post(
+        "/api/v1/training/run",
+        data={
+            "task": "classification",
+            "algorithm": "logistic_regression",
+            "target_column": "target",
+            "test_size": "0.25",
+            "random_state": "2",
+        },
+        files={"file": ("labels.csv", csv_data, "text/csv")},
+    )
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["train_rows"] == 9
+    assert report["test_rows"] == 3
+    assert report["metrics"]["accuracy"] == 1.0
