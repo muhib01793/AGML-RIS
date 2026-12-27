@@ -17,11 +17,16 @@ planned and are not presented as implemented features.
   files.
 - Dataset row and column counts, missing values, duplicate rows, distinct
   values, numeric summaries, and categorical modes.
+- Leakage-safe tabular preprocessing with training-only imputation, scaling,
+  and categorical encoding.
+- Supervised classification and regression through real scikit-learn models,
+  with held-out metrics and an API algorithm catalog.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
 The profiling endpoint does not persist uploaded files or dataset profiles.
-PostgreSQL storage, authentication, model training, and the frontend are future
-work.
+Training reports measured metrics, but fitted models are discarded after the
+request. PostgreSQL storage, authentication, experiment tracking, model
+registration, and the frontend are future work.
 
 ## Requirements
 
@@ -71,6 +76,24 @@ The endpoint returns the dataset shape, per-column data types, missing and
 distinct counts, and summary statistics. Uploads larger than
 `MAX_UPLOAD_SIZE_BYTES` are rejected. The default is 20,000,000 bytes.
 
+## Train a supervised model
+
+List supported classifiers and regressors:
+
+```cmd
+curl.exe "http://127.0.0.1:8000/api/v1/training/algorithms"
+```
+
+Train a classifier with a CSV upload:
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/training/run" -F "file=@D:\data\sample.csv" -F "task=classification" -F "algorithm=logistic_regression" -F "target_column=label"
+```
+
+The response contains the actual held-out metrics, confusion matrix, and
+transformed feature names. The fitted estimator is kept only for the duration
+of the request; model persistence and prediction endpoints are planned.
+
 ## Health checks
 
 - `GET /api/v1/health/live` confirms that the API process is running.
@@ -86,10 +109,10 @@ ruff check backend tests
 
 ## Development roadmap
 
-Next work includes persistent dataset versions and profiles, preprocessing,
-feature engineering, classical model training and evaluation, experiment
-tracking, AutoML, explainability, model registry and monitoring, authentication,
-and the dashboard. Each capability will be documented as it becomes functional.
+Next work includes persistent dataset versions and profiles, feature
+engineering, experiment tracking, AutoML, explainability, model persistence and
+monitoring, authentication, and the dashboard. Each capability will be
+documented as it becomes functional.
 
 ## License
 
