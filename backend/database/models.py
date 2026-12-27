@@ -330,12 +330,18 @@ class Model(Base):
     name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
     task: Mapped[str] = mapped_column(String(32), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        index=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
     )
 
+    owner: Mapped[User | None] = relationship()
     versions: Mapped[list[ModelVersion]] = relationship(
         back_populates="model",
         cascade="all, delete-orphan",
@@ -365,6 +371,7 @@ class ModelVersion(Base):
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     artifact_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64))
     registered_by_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

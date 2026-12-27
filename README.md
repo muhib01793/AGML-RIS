@@ -28,13 +28,17 @@ registry, and the frontend are still under development.
   expiring bearer tokens.
 - Persistent dataset uploads with SHA-256 hashes, version records, profiles,
   and generated artifact paths outside the database.
+- Authenticated model registration with owned versions, stored preprocessing
+  pipelines, measured metrics, and batch prediction.
 - Configurable upload size limit, defaulting to 20,000,000 bytes.
 
 The `/api/v1/datasets/profile` endpoint is a transient profiling operation.
 `POST /api/v1/datasets` stores uploaded files outside the database and persists
 dataset versions and profiles. Training reports measured metrics, but fitted
-models are discarded after the request. Role-based authorization, experiment
-tracking, model registration, and the frontend are future work.
+models from `/api/v1/training/run` are discarded after the request.
+`/api/v1/models/train` persists model pipelines and metadata for the signed-in
+account. Role-based authorization, experiment tracking, monitoring, and the
+frontend are future work.
 
 ## Requirements
 
@@ -160,8 +164,29 @@ curl.exe -X POST "http://127.0.0.1:8000/api/v1/training/run" -F "file=@D:\data\s
 
 When `top_k_features` is provided, the response lists the selected names and
 their measured mutual-information scores. The fitted estimator is kept only
-for the duration of the request; model persistence and prediction endpoints
-are planned.
+for the duration of this transient training request.
+
+## Register and use a model
+
+With an account token and configured database, train a model and store its
+complete preprocessing pipeline outside the database:
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/models/train" -H "Authorization: Bearer YOUR_ACCESS_TOKEN" -F "file=@D:\data\sample.csv" -F "model_name=baseline-classifier" -F "task=classification" -F "algorithm=logistic_regression" -F "target_column=label" -F "top_k_features=5"
+```
+
+Registered artifacts are stored under `MODEL_STORAGE_DIR`, which defaults to
+`artifacts/models`. `GET /api/v1/models` lists models owned by the account.
+Predict with a registered version by sending every training feature and no
+target column:
+
+```cmd
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/models/MODEL_ID/versions/1/predict" -H "Authorization: Bearer YOUR_ACCESS_TOKEN" -H "Content-Type: application/json" -d "{\"rows\":[{\"age\":31,\"income\":52000}]}"
+```
+
+Prediction inputs and outputs are not recorded by default. Set
+`"log_predictions":true` in the JSON body to store them in the predictions
+table.
 
 ## Health checks
 
@@ -180,8 +205,7 @@ ruff check backend tests
 
 Next work includes connecting training to persistent experiment records,
 further feature engineering, experiment tracking, AutoML, explainability,
-model artifact storage and monitoring, role-based authorization, and the
-dashboard. Each
+model monitoring, role-based authorization, and the dashboard. Each
 capability will be documented as it becomes functional.
 
 ## License

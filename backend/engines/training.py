@@ -44,6 +44,7 @@ class TrainingResult:
     target_column: str
     train_rows: int
     test_rows: int
+    input_feature_names: tuple[str, ...]
     feature_names: tuple[str, ...]
     feature_selection: tuple[tuple[str, float], ...] | None
     metrics: dict[str, float | None]
@@ -254,6 +255,7 @@ def train_supervised(
         target_column=target_column,
         train_rows=len(split.x_train),
         test_rows=len(split.x_test),
+        input_feature_names=tuple(str(name) for name in split.x_train.columns),
         feature_names=feature_names,
         feature_selection=selected_features,
         metrics=metrics,
